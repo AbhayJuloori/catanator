@@ -1,0 +1,35 @@
+name: CI
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      # Use stable in CI even when Cargo runs inside fast_engine.
+      RUSTUP_TOOLCHAIN: stable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: fast_engine
+      - name: Install Python dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements.txt
+      - name: Build the Rust engine
+        run: |
+          source .venv/bin/activate
+          .venv/bin/maturin develop --release --manifest-path fast_engine/Cargo.toml
+      - name: Run tests
+        run: PYTHONPATH=. .venv/bin/python -m pytest -q
